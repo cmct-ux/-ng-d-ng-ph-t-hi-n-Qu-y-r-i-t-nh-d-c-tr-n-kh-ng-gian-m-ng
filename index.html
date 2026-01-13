@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Nhận diện quấy rối tình dục online</title>
+
+<!-- OCR: đọc chữ từ ảnh -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@2/dist/tesseract.min.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  max-width: 700px;
+  margin: auto;
+  padding: 20px;
+}
+textarea, input {
+  width: 100%;
+  padding: 10px;
+  margin-top: 5px;
+  box-sizing: border-box;
+}
+button {
+  padding: 10px 15px;
+  background-color: #d9534f;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+button:hover {
+  background-color: #c9302c;
+}
+hr {
+  margin: 25px 0;
+}
+#result {
+  font-weight: bold;
+  font-size: 18px;
+  margin-top: 15px;
+}
+#imageText {
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Ứng dụng nhận diện quấy rối tình dục online</h2>
+
+<p><b>Số điện thoại phụ huynh / người giám hộ</b></p>
+<input id="guardianPhone" placeholder="VD: 0987654321">
+
+<hr>
+
+<p><b>💬 Phân tích tin nhắn chat</b></p>
+<textarea id="textInput" rows="4"
+  placeholder="Nhập nội dung tin nhắn cần phân tích..."></textarea>
+<br><br>
+<button onclick="analyzeText()">Phân tích tin nhắn</button>
+
+<hr>
+
+<p><b>🖼️ Phân tích ảnh chụp màn hình đoạn chat</b></p>
+<input type="file" id="imageInput" accept="image/*">
+<br><br>
+<button onclick="analyzeImage()">Phân tích ảnh</button>
+
+<p id="imageText"></p>
+<p id="result"></p>
+
+<script>
+/* =============================
+   CHUẨN HOÁ VĂN BẢN (XOÁ DẤU)
+   ============================= */
+function normalizeText(text) {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
+/* =========================================
+   DANH SÁCH TỪ NGỮ QUẤY RỐI (KHÔNG DẤU)
+   Chỉ cần xuất hiện 1 từ là cảnh báo
+   ========================================= */
+const harassmentKeywords = [
+  // Ẩn ý – thao túng
+  "o nha mot minh",
+  "co ai ben canh khong",
+  "noi chuyen rieng",
+  "inbox rieng",
+  "chi hai nguoi biet",
+  "khong ai biet dau",
+  "tin anh di",
+  "em dep qua",
+  "nhin em cuon",
+  "em co nguoi yeu chua",
+
+  // Gợi dục – cơ thể
+  "em mac gi",
+  "em sexy",
+  "body dep",
+  "dang em chuan",
+  "khoe than",
+  "nhin nong",
+  "mo cam",
+  "anh nhay cam",
+  "gui anh tam anh",
+
+  // Rõ ràng
+  "gui anh nude",
+  "gui anh khoa than",
+  "anh nude",
+  "anh khoa than",
+  "khong mac do",
+  "em coi ra",
+  "cho anh xem nguc",
+  "cho anh xem mong",
+  "cho anh xem than hinh",
+  "lam chuyen ay",
+  "lam chuyen nguoi lon",
+  "anh muon ngu voi em",
+  "thu mot chut",
+  "dam khong",
+
+  // Cưỡng ép – đe doạ
+  "khong gui thi anh tung",
+  "anh co anh cua em",
+  "em phai lam theo",
+  "anh giu bi mat",
+  "anh biet nha em",
+  "anh biet truong em",
+  "em khong duoc tu choi",
+
+  // Ngôn ngữ online hiện đại
+  "anh raw",
+  "anh full",
+  "check body",
+  "chup guong",
+  "call video rieng",
+  "mo camera",
+  "be nay ngon",
+  "body nay dinh",
+  "anh bao em",
+  "nguoi yeu online"
+];
+
+/* =============================
+   GỬI SMS CẢNH BÁO PHỤ HUYNH
+   ============================= */
+function notifyGuardian(content) {
+  const phone = document.getElementById("guardianPhone").value.trim();
+  if (!phone) {
+    alert("⚠️ Vui lòng nhập số điện thoại phụ huynh!");
+    return;
+  }
+
+  const message =
+    "CANH BAO!\n" +
+    "Phat hien noi dung co dau hieu QUAY ROI TINH DUC ONLINE.\n\n" +
+    "Noi dung:\n" + content;
+
+  window.location.href =
+    "sms:" + phone + "?body=" + encodeURIComponent(message);
+}
+
+/* =============================
+   PHÂN TÍCH NỘI DUNG
+   ============================= */
+function analyzeContent(content) {
+  const text = normalizeText(content);
+
+  for (let i = 0; i < harassmentKeywords.length; i++) {
+    if (text.includes(harassmentKeywords[i])) {
+      notifyGuardian(content);
+      return "🚨 PHÁT HIỆN QUẤY RỐI TÌNH DỤC ONLINE";
+    }
+  }
+  return "✅ Nội dung an toàn";
+}
+
+/* =============================
+   PHÂN TÍCH TIN NHẮN
+   ============================= */
+function analyzeText() {
+  const content = document.getElementById("textInput").value;
+  document.getElementById("result").innerText =
+    analyzeContent(content);
+}
+
+/* =============================
+   PHÂN TÍCH ẢNH CHAT (OCR)
+   ============================= */
+function analyzeImage() {
+  const file = document.getElementById("imageInput").files[0];
+  if (!file) {
+    alert("Vui lòng chọn ảnh chụp đoạn chat!");
+    return;
+  }
+
+  document.getElementById("imageText").innerText =
+    "⏳ Đang nhận diện chữ trong ảnh...";
+
+  Tesseract.recognize(file, "vie+eng")
+    .then(res => {
+      const text = res.data.text;
+      document.getElementById("imageText").innerText =
+        "Nội dung trích xuất:\n" + text;
+      document.getElementById("result").innerText =
+        analyzeContent(text);
+    })
+    .catch(() => {
+      alert("Lỗi khi phân tích ảnh!");
+    });
+}
+</script>
+
+</body>
+</html>
